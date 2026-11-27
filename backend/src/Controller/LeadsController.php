@@ -9,6 +9,29 @@ use Cake\Http\Response;
 
 class LeadsController extends AppController
 {
+    private const COLUNAS_EXPORTACAO = [
+        'nome' => 'Nome',
+        'empresa' => 'Empresa',
+        'cargo' => 'Cargo',
+        'telefone' => 'WhatsApp',
+        'email' => 'E-mail',
+        'cidade' => 'Cidade',
+        'uf' => 'UF',
+        'origem' => 'Origem',
+        'origemDetalhe' => 'Detalhe da origem',
+        'sistemas' => 'Sistemas',
+        'possuiSistema' => 'Possui sistema',
+        'sistemaAtual' => 'Sistema atual',
+        'etapa' => 'Etapa',
+        'prioridade' => 'Prioridade',
+        'responsavel' => 'Responsável',
+        'proximoContato' => 'Próximo contato',
+        'ultimoContato' => 'Último contato',
+        'tags' => 'Tags',
+        'observacoes' => 'Observações',
+        'naoContatar' => 'Não contatar',
+    ];
+
     public function index(): Response
     {
         $params = (array)$this->request->getQueryParams();
@@ -582,44 +605,17 @@ class LeadsController extends AppController
         $origens = array_column($cat['origens'], null, 'id');
         $possuiLabel = ['sim' => 'Sim', 'nao' => 'Não', 'nao_informado' => 'Não informado'];
 
+        $selecionadas = $this->colunasExportacao($params['campos'] ?? null);
+
         $fp = fopen('php://temp', 'r+');
         fwrite($fp, "\xEF\xBB\xBF");
-        fputcsv($fp, [
-            'Nome', 'Empresa', 'Cargo', 'WhatsApp', 'E-mail', 'Cidade', 'UF',
-            'Origem', 'Detalhe da origem', 'Sistemas', 'Possui sistema',
-            'Sistema atual', 'Etapa', 'Prioridade', 'Responsável',
-            'Próximo contato', 'Último contato', 'Tags', 'Observações',
-            'Não contatar',
-        ], ';');
+        fputcsv($fp, array_map(fn (string $campo) => self::COLUNAS_EXPORTACAO[$campo], $selecionadas), ';', '"', '');
 
         foreach ($rows as $row) {
             $lead = $this->service()->leadBaseOut($row);
-            $nomesSistemas = [];
-            foreach ($lead['sistemaIds'] as $sistemaId) {
-                $nomesSistemas[] = $sistemas[$sistemaId]['nome'] ?? $sistemaId;
-            }
-            fputcsv($fp, array_map([$this, 'celulaCSV'], [
-                $lead['nome'],
-                $lead['empresa'],
-                $lead['cargo'],
-                $lead['telefone'],
-                $lead['email'],
-                $lead['cidade'],
-                $lead['uf'],
-                $origens[$lead['origemId']]['nome'] ?? $lead['origemId'],
-                $lead['origemDetalhe'],
-                implode(', ', $nomesSistemas),
-                $possuiLabel[$lead['possuiSistema']] ?? $lead['possuiSistema'],
-                $lead['sistemaAtual'],
-                $etapas[$lead['etapaId']]['nome'] ?? $lead['etapaId'],
-                $lead['prioridade'],
-                $lead['responsavel'],
-                $lead['proximoContato']?->format('d/m/Y H:i') ?? '',
-                $lead['ultimoContato']?->format('d/m/Y H:i') ?? '',
-                implode(', ', $lead['tags']),
-                $lead['observacoes'],
-                $lead['naoContatar'] ? 'Sim' : 'Não',
-            ]), ';');
+            $valores = $this->valoresExportacao($lead, $etapas, $sistemas, $origens, $possuiLabel);
+            $linha = array_map(fn (string $campo) => $valores[$campo], $selecionadas);
+            fputcsv($fp, array_map([$this, 'celulaCSV'], $linha), ';', '"', '');
         }
 
         rewind($fp);
@@ -630,6 +626,61 @@ class LeadsController extends AppController
             ->withType('text/csv')
             ->withHeader('Content-Disposition', 'attachment; filename="leads-assinasoft.csv"')
             ->withStringBody($csv);
+    }
+
+    /** @return list<string> */
+    private function colunasExportacao(mixed $campos): array
+    {
+        $todas = array_keys(self::COLUNAS_EXPORTACAO);
+        if (!is_string($campos) || trim($campos) === '') {
+            return $todas;
+        }
+
+        $pedidas = array_filter(
+            array_map('trim', explode(',', $campos)),
+            fn (string $campo) => $campo !== ''
+        );
+        $validas = array_values(array_intersect($todas, $pedidas));
+
+        return $validas ?: $todas;
+    }
+
+    /**
+     * @param array<string, mixed> $lead
+     * @param array<string, array<string, mixed>> $etapas
+     * @param array<string, array<string, mixed>> $sistemas
+     * @param array<string, array<string, mixed>> $origens
+     * @param array<string, string> $possuiLabel
+     */
+    private function valoresExportacao(array $lead, array $etapas, array $sistemas, array $origens, array $possuiLabel): array
+    {
+        $nomesSistemas = [];
+        foreach ($lead['sistemaIds'] as $sistemaId) {
+            $nomesSistemas[] = $sistemas[$sistemaId]['nome'] ?? $sistemaId;
+        }
+
+        return [
+            'nome' => $lead['nome'],
+            'empresa' => $lead['empresa'],
+            'cargo' => $lead['cargo'],
+            'telefone' => $lead['telefone'],
+            'email' => $lead['email'],
+            'cidade' => $lead['cidade'],
+            'uf' => $lead['uf'],
+            'origem' => $origens[$lead['origemId']]['nome'] ?? $lead['origemId'],
+            'origemDetalhe' => $lead['origemDetalhe'],
+            'sistemas' => implode(', ', $nomesSistemas),
+            'possuiSistema' => $possuiLabel[$lead['possuiSistema']] ?? $lead['possuiSistema'],
+            'sistemaAtual' => $lead['sistemaAtual'],
+            'etapa' => $etapas[$lead['etapaId']]['nome'] ?? $lead['etapaId'],
+            'prioridade' => $lead['prioridade'],
+            'responsavel' => $lead['responsavel'],
+            'proximoContato' => $lead['proximoContato']?->format('d/m/Y H:i') ?? '',
+            'ultimoContato' => $lead['ultimoContato']?->format('d/m/Y H:i') ?? '',
+            'tags' => implode(', ', $lead['tags']),
+            'observacoes' => $lead['observacoes'],
+            'naoContatar' => $lead['naoContatar'] ? 'Sim' : 'Não',
+        ];
     }
 
     /** Evita injeção de fórmulas ao abrir o CSV no Excel/LibreOffice. */

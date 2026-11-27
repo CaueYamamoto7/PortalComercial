@@ -1848,6 +1848,14 @@
 .import-tips { margin: 10px 0 0; padding-left: 16px; color: var(--ink-500); font-size: var(--fs-xs); line-height: 1.55; }
 .import-tips li { margin-bottom: 2px; }
 
+.export-fields__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 14px 0 10px; flex-wrap: wrap; }
+.export-fields__actions { display: flex; gap: 12px; }
+.export-fields { display: flex; flex-direction: column; gap: 14px; }
+.export-group { margin: 0; padding: 0; border: 0; }
+.export-group legend { margin-bottom: 7px; padding: 0; color: var(--ink-500); font-size: var(--fs-2xs); font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; }
+.export-group__items { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+.export-group__items .check--box { padding: 8px 10px; }
+
 .import-result { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 18px 10px; text-align: center; }
 .import-result__icon { display: grid; place-items: center; width: 46px; height: 46px; margin-bottom: 3px; border-radius: 50%; background: var(--success-50); color: var(--success-700); }
 .import-result__icon .icon { width: 22px; height: 22px; }
@@ -1944,6 +1952,7 @@
   .capture-origin-setting__actions { flex-direction: column; }
   .capture-origin-setting__actions .btn, .settings-subhead .btn { width: 100%; }
   .settings-subhead { padding: 16px; }
+  .export-group__items { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 .settings-item {

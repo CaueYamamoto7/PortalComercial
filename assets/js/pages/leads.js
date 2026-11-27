@@ -174,27 +174,29 @@
   /* Exportação ------------------------------------------------------------- */
 
   var COLUNAS_EXPORT = [
-    { label: "Nome", value: function (l) { return l.nome; } },
-    { label: "Empresa", value: function (l) { return l.empresa; } },
-    { label: "Cargo", value: function (l) { return l.cargo; } },
-    { label: "WhatsApp", value: function (l) { return u.formatarTelefone(l.telefone); } },
-    { label: "E-mail", value: function (l) { return l.email; } },
-    { label: "Cidade", value: function (l) { return l.cidade; } },
-    { label: "UF", value: function (l) { return l.uf; } },
-    { label: "Origem", value: function (l) { return l.origem ? l.origem.nome : ""; } },
-    { label: "Detalhe da origem", value: function (l) { return l.origemDetalhe; } },
-    { label: "Sistemas", value: function (l) { return (l.sistemasNomes || []).join(", "); } },
-    { label: "Possui sistema", value: function (l) { return l.possuiSistema === "sim" ? "Sim" : l.possuiSistema === "nao" ? "Não" : "Não informado"; } },
-    { label: "Sistema atual", value: function (l) { return l.sistemaAtual; } },
-    { label: "Etapa", value: function (l) { return l.etapa ? l.etapa.nome : ""; } },
-    { label: "Prioridade", value: function (l) { return l.prioridade; } },
-    { label: "Responsável", value: function (l) { return l.responsavel; } },
-    { label: "Próximo contato", value: function (l) { return l.proximoContato ? u.formatarData(l.proximoContato) : ""; } },
-    { label: "Último contato", value: function (l) { return l.ultimoContato ? u.formatarData(l.ultimoContato) : ""; } },
-    { label: "Tags", value: function (l) { return (l.tags || []).join(", "); } },
-    { label: "Observações", value: function (l) { return l.observacoes; } },
-    { label: "Não contatar", value: function (l) { return l.naoContatar ? "Sim" : "Não"; } }
+    { key: "nome", grupo: "Contato", label: "Nome", padrao: true },
+    { key: "telefone", grupo: "Contato", label: "WhatsApp", padrao: true },
+    { key: "email", grupo: "Contato", label: "E-mail", padrao: true },
+    { key: "cargo", grupo: "Contato", label: "Cargo" },
+    { key: "cidade", grupo: "Contato", label: "Cidade", padrao: true },
+    { key: "uf", grupo: "Contato", label: "UF", padrao: true },
+    { key: "empresa", grupo: "Empresa", label: "Empresa", padrao: true },
+    { key: "origem", grupo: "Empresa", label: "Origem" },
+    { key: "origemDetalhe", grupo: "Empresa", label: "Detalhe da origem" },
+    { key: "sistemas", grupo: "Empresa", label: "Sistemas" },
+    { key: "possuiSistema", grupo: "Empresa", label: "Possui sistema" },
+    { key: "sistemaAtual", grupo: "Empresa", label: "Sistema atual" },
+    { key: "etapa", grupo: "CRM", label: "Etapa", padrao: true },
+    { key: "prioridade", grupo: "CRM", label: "Prioridade" },
+    { key: "responsavel", grupo: "CRM", label: "Responsável", padrao: true },
+    { key: "proximoContato", grupo: "CRM", label: "Próximo contato", padrao: true },
+    { key: "ultimoContato", grupo: "CRM", label: "Último contato" },
+    { key: "tags", grupo: "CRM", label: "Tags" },
+    { key: "observacoes", grupo: "CRM", label: "Observações" },
+    { key: "naoContatar", grupo: "CRM", label: "Não contatar" }
   ];
+
+  var GRUPOS_EXPORT = ["Contato", "Empresa", "CRM"];
 
   function exportar(ids) {
     var p = params();
@@ -211,6 +213,72 @@
     a.click();
     a.remove();
     ui.toast("Exportação iniciada.", "success");
+  }
+
+  function baixarPlanilha(campos) {
+    var a = document.createElement("a");
+    a.href = Painel.config.apiBase + "/leads/exportar?campos=" + encodeURIComponent(campos.join(","));
+    a.download = "leads-assinasoft-" + u.paraInputDate(new Date()) + ".csv";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    ui.toast("Download da planilha iniciado.", "success");
+  }
+
+  function abrirDownloadPlanilha() {
+    var body =
+      '<div class="notice notice--brand">' + ui.icone("info") +
+        "<div><strong>Todos os leads da base</strong>A planilha não considera os filtros aplicados na tela.</div></div>" +
+      '<div class="export-fields__head">' +
+        '<span class="small muted">Escolha as informações que devem aparecer no CSV.</span>' +
+        '<div class="export-fields__actions">' +
+          '<button class="text-link xs" type="button" data-export-marcar>Marcar todas</button>' +
+          '<button class="text-link xs" type="button" data-export-limpar>Desmarcar</button>' +
+        "</div>" +
+      "</div>" +
+      '<div class="export-fields">' +
+        GRUPOS_EXPORT.map(function (grupo) {
+          return '<fieldset class="export-group"><legend>' + grupo + '</legend><div class="export-group__items">' +
+            COLUNAS_EXPORT.filter(function (c) { return c.grupo === grupo; }).map(function (c) {
+              return '<label class="check check--box"><input type="checkbox" data-campo="' + c.key + '"' + (c.padrao ? " checked" : "") + ">" + c.label + "</label>";
+            }).join("") +
+          "</div></fieldset>";
+        }).join("") +
+      "</div>";
+
+    var m = ui.modal({
+      title: "Baixar planilha de leads",
+      subtitle: "CSV com todos os leads da base",
+      body: body,
+      footer: '<button class="btn btn--secondary" type="button" data-close>Cancelar</button>' +
+        '<button class="btn btn--primary" type="button" data-baixar-csv>' + ui.icone("download") + "Baixar CSV</button>"
+    });
+
+    var botao = m.el.querySelector("[data-baixar-csv]");
+    var checks = m.el.querySelectorAll("[data-campo]");
+
+    function atualizarBotao() {
+      var algum = Array.prototype.some.call(checks, function (c) { return c.checked; });
+      botao.disabled = !algum;
+    }
+
+    function marcar(valor) {
+      checks.forEach(function (c) { c.checked = valor; });
+      atualizarBotao();
+    }
+
+    checks.forEach(function (c) { c.addEventListener("change", atualizarBotao); });
+    m.el.querySelector("[data-export-marcar]").addEventListener("click", function () { marcar(true); });
+    m.el.querySelector("[data-export-limpar]").addEventListener("click", function () { marcar(false); });
+    botao.addEventListener("click", function () {
+      var campos = Array.prototype.filter.call(checks, function (c) { return c.checked; })
+        .map(function (c) { return c.getAttribute("data-campo"); });
+      if (!campos.length) return;
+      baixarPlanilha(campos);
+      m.close();
+    });
+
+    atualizarBotao();
   }
 
   function abrirEdicao(id) {
@@ -690,6 +758,7 @@
       window.location.href = "/cadastro-lead";
     });
     document.querySelector("[data-importar]").addEventListener("click", abrirImportacao);
+    document.querySelector("[data-baixar-planilha]").addEventListener("click", abrirDownloadPlanilha);
 
     document.addEventListener("click", function (e) {
       var novoVazio = e.target.closest("[data-novo]");
